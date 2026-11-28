@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HACK – rundeindikator</title>
+<style>
+:root{
+  color-scheme:light;
+  --plane:#f9f9f7; --surface:#fcfcfb;
+  --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a;
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; --up:#006300;
+}
+@media (prefers-color-scheme:dark){
+ :root:where(:not([data-theme="light"])){
+  color-scheme:dark;
+  --plane:#0d0d0d; --surface:#1a1a19;
+  --ink:#fff; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+  --up:#0ca30c;
+ }}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --plane:#0d0d0d; --surface:#1a1a19;
+  --ink:#fff; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+  --up:#0ca30c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;
+ justify-content:space-between;margin-bottom:6px}
+h1{font-size:21px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 2px;letter-spacing:-.005em}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 22px}
+#status{display:inline-flex;align-items:center;gap:8px;font-size:13px;
+ font-weight:650;padding:6px 12px;border-radius:999px;border:1px solid var(--ring)}
+#status i{width:9px;height:9px;border-radius:50%;flex:none}
+#status.ok{color:var(--up)} #status.ok i{background:var(--good)}
+#status.old{color:var(--ink)} #status.old i{background:var(--warn)}
+#status.bad{color:var(--crit)} #status.bad i{background:var(--crit)}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));
+ margin-bottom:22px}
+.tile{background:var(--surface);border:1px solid var(--ring);border-radius:12px;
+ padding:14px 16px}
+.tl{font-size:12px;color:var(--ink2);line-height:1.35;min-height:2.7em}
+.tv{font-size:27px;font-weight:680;letter-spacing:-.02em;margin:2px 0 1px}
+.td{font-size:13px;font-weight:620}
+.td.up{color:var(--up)} .td.down{color:var(--crit)}
+.tn{font-size:12px;color:var(--muted);margin-top:4px}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;
+ padding:16px 16px 10px}
+.card p{color:var(--ink2);font-size:12.5px;margin:0 0 8px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.tick{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.ref{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:5 4;opacity:.75}
+.reflab{fill:var(--ink2);font-size:11px}
+.reflab-bg{fill:var(--surface);opacity:.92}
+.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dot{stroke:var(--surface);stroke-width:2}
+.hit{fill:transparent;cursor:crosshair}
+.bar{cursor:crosshair}
+.bar:hover,.dot:hover{filter:brightness(1.12)}
+.empty{color:var(--muted);font-size:13px;padding:28px 0 34px;text-align:center}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:8px 0 2px;font-size:12.5px;
+ color:var(--ink2)}
+.lg{display:inline-flex;align-items:center;gap:7px}
+.lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+section{margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;
+ font-variant-numeric:tabular-nums}
+th,td{padding:6px 9px;border-bottom:1px solid var(--grid);text-align:left;
+ white-space:nowrap}
+th{color:var(--ink2);font-weight:620;font-size:11.5px;text-transform:uppercase;
+ letter-spacing:.04em}
+td.n,th.n{text-align:right} tr.dim td{color:var(--muted)}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--ring);
+ border-radius:12px;padding:6px 14px 10px}
+ul.notes{margin:8px 0 0;padding-left:20px;color:var(--ink2);font-size:13px}
+ul.notes li{margin:3px 0}
+footer{margin-top:26px;color:var(--muted);font-size:12px;line-height:1.7}
+#tip{position:fixed;display:none;z-index:9;pointer-events:none;max-width:260px;
+ background:var(--surface);color:var(--ink);border:1px solid var(--ring);
+ border-radius:9px;padding:8px 11px;font-size:12.5px;line-height:1.5;
+ box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#tip b{display:block;font-size:14px;margin:2px 0}
+</style></head><body>
+<div class="wrap">
+<header>
+  <h1>HACK – rundeindikator</h1>
+  <span id="status"><i></i><span id="statustext"></span></span>
+</header>
+<p class="sub">Hvordan spillene presterer, målt i runder. Telleren på Stake er
+livstidskumulativ og leses hver tredje time, så differansen mellom to lesninger
+er et eksakt antall Hacksaw-runder og et eksakt innsatsbeløp – ingen
+prøveandel, ingen fangstrate. Hvert døgn måles over et justert vindu som
+slutter til samme klokkeslett, slik at tid på døgnet ikke flytter tallet.
+Les beløpet før antallet: inntekten er en take rate av omsatt beløp ganger
+hold, ikke av antall runder.</p>
+
+<div class="tiles"><div class="tile"><div class="tl">Runder per døgn, snitt siste sju døgn</div><div class="tv">8 416 848</div><div class="td up">+17,3 % mot 10.10–20.11</div><div class="tn">hovedtallet – ukedagen er regnet bort</div></div><div class="tile"><div class="tl">Runder per døgn, siste døgn</div><div class="tv">9 683 622</div><div class="td up">+34,9 % mot 10.10–20.11</div><div class="tn">justert vindu, 24,1 timer fram til kl. 08:08 UTC</div></div><div class="tile"><div class="tl">Innsatsbeløp per døgn, snitt siste sju døgn</div><div class="tv">20,0 mill. USD</div><div class="td down">-31,8 % mot 10.10–20.11</div><div class="tn">nærmere inntekt enn runder: beløp × hold × take rate</div></div><div class="tile"><div class="tl">Snittinnsats mot Pragmatic, siste sju døgn</div><div class="tv">0,810</div><div class="td down">-34,6 % mot 10.10–20.11</div><div class="tn">driftfri – det som er felles for Stake faller ut</div></div><div class="tile"><div class="tl">Andel av Hacksaw + Pragmatic, siste sju døgn</div><div class="tv">17,57 %</div><div class="td up">+3,05 poeng mot 10.10–20.11</div><div class="tn">samme sted og samme vindu for begge</div></div><div class="tile"><div class="tl">Kalibrert kurve, fire kasinoer</div><div class="tv">3 017 524</div><div class="td up">+15,1 % fra forrige lesning</div><div class="tn">fire kasinoer, ikke Stake – og 84 % av bevegelsen er nevneren</div></div></div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Runder per døgn på Stake</h2>
+    <p>Søylene er enkeltdøgn, linjen er snittet over de siste sju. Enkeltdøgn
+    svinger rundt 25 prosent mellom helg og hverdag, så det er linjen som er
+    nivået. Den stiplede linja er det siste lange referansevinduet. Alle
+    referansevinduene, gravd ut av arkivet: 23.04–24.06 8 599 834, 24.06–01.10 8 427 638, 10.10–20.11 7 176 527<br>
+    Merk at gruppetelleren disse søylene bygger på er cachet og kan stå
+    stille i timevis, så plasseringen av et enkeltdøgn kan være noen timer
+    forskjøvet. Over en uke jevner det seg ut. Tabellen «Spill for spill»
+    nederst bygger på levende tellere.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">0,0 mill.</text><line class="grid" x1="70" y1="131.0" x2="746" y2="131.0"/><text class="tick" x="60" y="135.0" text-anchor="end">5,0 mill.</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">10,0 mill.</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="112.2" y="266" text-anchor="middle">21.11.</text><text class="tick" x="196.8" y="266" text-anchor="middle">22.11.</text><text class="tick" x="281.2" y="266" text-anchor="middle">23.11.</text><text class="tick" x="365.8" y="266" text-anchor="middle">24.11.</text><text class="tick" x="450.2" y="266" text-anchor="middle">25.11.</text><text class="tick" x="534.8" y="266" text-anchor="middle">26.11.</text><text class="tick" x="619.2" y="266" text-anchor="middle">27.11.</text><text class="tick" x="703.8" y="266" text-anchor="middle">28.11.</text><rect class="bar" x="90.2" y="58.2" width="44.0" height="187.8" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 21.11. 10:23 UTC&lt;b&gt;8 164 300 runder&lt;/b&gt;vindu 25,6 timer&lt;br&gt;16 527 458 USD"/><rect class="bar" x="174.8" y="55.4" width="44.0" height="190.6" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 22.11. 08:13 UTC&lt;b&gt;8 287 078 runder&lt;/b&gt;vindu 23,7 timer&lt;br&gt;16 755 648 USD"/><rect class="bar" x="259.2" y="97.9" width="44.0" height="148.1" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 23.11. 08:12 UTC&lt;b&gt;6 441 285 runder&lt;/b&gt;vindu 24,0 timer&lt;br&gt;23 918 152 USD"/><rect class="bar" x="681.8" y="23.3" width="44.0" height="222.7" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 28.11. 08:08 UTC&lt;b&gt;9 683 622 runder&lt;/b&gt;vindu 24,1 timer&lt;br&gt;20 214 776 USD"/><line class="ref" x1="70" y1="80.9" x2="746" y2="80.9"/><rect class="reflab-bg" x="598.0" y="60.9" width="148.0" height="15" rx="3"/><text class="reflab" x="741" y="71.9" text-anchor="end">10.10–20.11: 7,18 mill.</text><path class="line" d="M534.8,64.9 L619.2,58.0 L703.8,52.4" style="stroke:var(--series-3)"/><circle class="dot" cx="534.8" cy="64.9" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="534.8" cy="64.9" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;7 872 856 runder&lt;/b&gt;til 26.11."/><circle class="dot" cx="619.2" cy="58.0" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="619.2" cy="58.0" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;8 174 481 runder&lt;/b&gt;til 27.11."/><circle class="dot" cx="703.8" cy="52.4" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="703.8" cy="52.4" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;8 416 848 runder&lt;/b&gt;til 28.11."/></svg><div class="legend"><span class="lg"><i style="background:var(--series-1)"></i>Enkeltdøgn</span><span class="lg"><i style="background:var(--series-3)"></i>Snitt siste sju døgn</span></div>
+  </div>
+  <div class="card">
+    <h2>Innsatsbeløp per døgn, USD</h2>
+    <p>Dette er størrelsen som ligner på inntekt. Hacksaw tar en take rate av
+    operatørens GGR, og GGR er omsatt beløp ganger hold – ikke antall runder.
+    Runder og beløp har gått hver sin vei siden sommeren, og det er beløpet
+    som har falt.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">0 mill.</text><line class="grid" x1="70" y1="169.3" x2="746" y2="169.3"/><text class="tick" x="60" y="173.3" text-anchor="end">10 mill.</text><line class="grid" x1="70" y1="92.7" x2="746" y2="92.7"/><text class="tick" x="60" y="96.7" text-anchor="end">20 mill.</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">30 mill.</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="112.2" y="266" text-anchor="middle">21.11.</text><text class="tick" x="196.8" y="266" text-anchor="middle">22.11.</text><text class="tick" x="281.2" y="266" text-anchor="middle">23.11.</text><text class="tick" x="365.8" y="266" text-anchor="middle">24.11.</text><text class="tick" x="450.2" y="266" text-anchor="middle">25.11.</text><text class="tick" x="534.8" y="266" text-anchor="middle">26.11.</text><text class="tick" x="619.2" y="266" text-anchor="middle">27.11.</text><text class="tick" x="703.8" y="266" text-anchor="middle">28.11.</text><rect class="bar" x="90.2" y="119.3" width="44.0" height="126.7" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 21.11.&lt;b&gt;16 527 458 USD&lt;/b&gt;8 164 300 runder à 2,02"/><rect class="bar" x="174.8" y="117.5" width="44.0" height="128.5" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 22.11.&lt;b&gt;16 755 648 USD&lt;/b&gt;8 287 078 runder à 2,02"/><rect class="bar" x="259.2" y="62.6" width="44.0" height="183.4" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 23.11.&lt;b&gt;23 918 152 USD&lt;/b&gt;6 441 285 runder à 3,71"/><rect class="bar" x="681.8" y="91.0" width="44.0" height="155.0" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 28.11.&lt;b&gt;20 214 776 USD&lt;/b&gt;9 683 622 runder à 2,09"/><line class="ref" x1="70" y1="21.4" x2="746" y2="21.4"/><rect class="reflab-bg" x="598.0" y="1.4" width="148.0" height="15" rx="3"/><text class="reflab" x="741" y="12.4" text-anchor="end">10.10–20.11: 29,3 mill.</text><path class="line" d="M534.8,96.8 L619.2,97.2 L703.8,92.9" style="stroke:var(--series-3)"/><circle class="dot" cx="534.8" cy="96.8" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="534.8" cy="96.8" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;19 458 246 USD&lt;/b&gt;til 26.11."/><circle class="dot" cx="619.2" cy="97.2" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="619.2" cy="97.2" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;19 403 379 USD&lt;/b&gt;til 27.11."/><circle class="dot" cx="703.8" cy="92.9" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="703.8" cy="92.9" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;19 971 977 USD&lt;/b&gt;til 28.11."/></svg><div class="legend"><span class="lg"><i style="background:var(--series-1)"></i>Enkeltdøgn</span><span class="lg"><i style="background:var(--series-3)"></i>Snitt siste sju døgn</span></div>
+  </div>
+  <div class="card">
+    <h2>Snittinnsats mot Pragmatic</h2>
+    <p>Hacksaws snittinnsats delt på Pragmatics i samme vindu. Faller begge,
+    er det stedet eller kryptoprisen, og forholdet står stille. Faller bare
+    den ene, flytter forholdet seg – og da er det Hacksaw-spesifikt. Over 1
+    betyr at det satses mer per runde på Hacksaw enn på Pragmatic.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">0,60</text><line class="grid" x1="70" y1="169.3" x2="746" y2="169.3"/><text class="tick" x="60" y="173.3" text-anchor="end">0,80</text><line class="grid" x1="70" y1="92.7" x2="746" y2="92.7"/><text class="tick" x="60" y="96.7" text-anchor="end">1,00</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">1,20</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="112.2" y="266" text-anchor="middle">21.11.</text><text class="tick" x="196.8" y="266" text-anchor="middle">22.11.</text><text class="tick" x="281.2" y="266" text-anchor="middle">23.11.</text><text class="tick" x="365.8" y="266" text-anchor="middle">24.11.</text><text class="tick" x="450.2" y="266" text-anchor="middle">25.11.</text><text class="tick" x="534.8" y="266" text-anchor="middle">26.11.</text><text class="tick" x="619.2" y="266" text-anchor="middle">27.11.</text><text class="tick" x="703.8" y="266" text-anchor="middle">28.11.</text><path class="line" d="M112.2,132.3 L196.8,198.5 L281.2,3.3 L703.8,155.0" style="stroke:var(--series-2)"/><circle class="dot" cx="112.2" cy="132.3" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="112.2" cy="132.3" r="13" data-tip="Døgnet til 21.11.&lt;b&gt;0,897&lt;/b&gt;Hacksaw 2,02 mot Pragmatic 2,26 USD"/><circle class="dot" cx="196.8" cy="198.5" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="196.8" cy="198.5" r="13" data-tip="Døgnet til 22.11.&lt;b&gt;0,724&lt;/b&gt;Hacksaw 2,02 mot Pragmatic 2,79 USD"/><circle class="dot" cx="281.2" cy="3.3" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="281.2" cy="3.3" r="13" data-tip="Døgnet til 23.11.&lt;b&gt;1,233&lt;/b&gt;Hacksaw 3,71 mot Pragmatic 3,01 USD"/><circle class="dot" cx="703.8" cy="155.0" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="703.8" cy="155.0" r="13" data-tip="Døgnet til 28.11.&lt;b&gt;0,837&lt;/b&gt;Hacksaw 2,09 mot Pragmatic 2,49 USD"/><line class="ref" x1="70" y1="92.7" x2="746" y2="92.7"/><rect class="reflab-bg" x="628.0" y="72.7" width="118.0" height="15" rx="3"/><text class="reflab" x="741" y="83.7" text-anchor="end">likt som Pragmatic</text></svg>
+  </div>
+  <div class="card">
+    <h2>Hacksaws andel av Hacksaw + Pragmatic</h2>
+    <p>Samme sted og samme vindu for begge, så alt som er felles for Stake
+    faller ut – trafikk, kampanjer, kryptopriser, tid på døgnet. Det som står
+    igjen er Hacksaw-spesifikt.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">0 %</text><line class="grid" x1="70" y1="131.0" x2="746" y2="131.0"/><text class="tick" x="60" y="135.0" text-anchor="end">10 %</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">20 %</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="112.2" y="266" text-anchor="middle">21.11.</text><text class="tick" x="196.8" y="266" text-anchor="middle">22.11.</text><text class="tick" x="281.2" y="266" text-anchor="middle">23.11.</text><text class="tick" x="365.8" y="266" text-anchor="middle">24.11.</text><text class="tick" x="450.2" y="266" text-anchor="middle">25.11.</text><text class="tick" x="534.8" y="266" text-anchor="middle">26.11.</text><text class="tick" x="619.2" y="266" text-anchor="middle">27.11.</text><text class="tick" x="703.8" y="266" text-anchor="middle">28.11.</text><rect class="bar" x="90.2" y="68.0" width="44.0" height="178.0" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 21.11.&lt;b&gt;15,47 %&lt;/b&gt;Hacksaw 8 164 300&lt;br&gt;Pragmatic 44 595 770"/><rect class="bar" x="174.8" y="62.7" width="44.0" height="183.3" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 22.11.&lt;b&gt;15,94 %&lt;/b&gt;Hacksaw 8 287 078&lt;br&gt;Pragmatic 43 691 633"/><rect class="bar" x="259.2" y="74.8" width="44.0" height="171.2" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 23.11.&lt;b&gt;14,88 %&lt;/b&gt;Hacksaw 6 441 285&lt;br&gt;Pragmatic 36 837 129"/><rect class="bar" x="681.8" y="28.6" width="44.0" height="217.4" rx="4" ry="4" style="fill:var(--series-1)" data-tip="Døgnet til 28.11.&lt;b&gt;18,90 %&lt;/b&gt;Hacksaw 9 683 622&lt;br&gt;Pragmatic 41 546 829"/><line class="ref" x1="70" y1="79.0" x2="746" y2="79.0"/><rect class="reflab-bg" x="616.0" y="59.0" width="130.0" height="15" rx="3"/><text class="reflab" x="741" y="70.0" text-anchor="end">10.10–20.11: 14,52 %</text><path class="line" d="M534.8,53.7 L619.2,50.0 L703.8,44.0" style="stroke:var(--series-3)"/><circle class="dot" cx="534.8" cy="53.7" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="534.8" cy="53.7" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;16,72 %&lt;/b&gt;"/><circle class="dot" cx="619.2" cy="50.0" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="619.2" cy="50.0" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;17,04 %&lt;/b&gt;"/><circle class="dot" cx="703.8" cy="44.0" r="4" style="fill:var(--series-3)"/><circle class="hit" cx="703.8" cy="44.0" r="11" data-tip="Snitt siste sju døgn&lt;b&gt;17,57 %&lt;/b&gt;"/></svg><div class="legend"><span class="lg"><i style="background:var(--series-1)"></i>Enkeltdøgn</span><span class="lg"><i style="background:var(--series-3)"></i>Snitt siste sju døgn</span></div>
+  </div>
+  <div class="card">
+    <h2>Snittinnsats per runde, USD</h2>
+    <p>Faller den for begge samtidig, er det stedet som har endret seg og ikke
+    Hacksaw. Dette er det tredje leddet i inntektsidentiteten: runder ganger
+    innsats ganger hold ganger take rate.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">1,0</text><line class="grid" x1="70" y1="169.3" x2="746" y2="169.3"/><text class="tick" x="60" y="173.3" text-anchor="end">2,0</text><line class="grid" x1="70" y1="92.7" x2="746" y2="92.7"/><text class="tick" x="60" y="96.7" text-anchor="end">3,0</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">4,0</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="112.2" y="266" text-anchor="middle">21.11.</text><text class="tick" x="196.8" y="266" text-anchor="middle">22.11.</text><text class="tick" x="281.2" y="266" text-anchor="middle">23.11.</text><text class="tick" x="365.8" y="266" text-anchor="middle">24.11.</text><text class="tick" x="450.2" y="266" text-anchor="middle">25.11.</text><text class="tick" x="534.8" y="266" text-anchor="middle">26.11.</text><text class="tick" x="619.2" y="266" text-anchor="middle">27.11.</text><text class="tick" x="703.8" y="266" text-anchor="middle">28.11.</text><path class="line" d="M112.2,167.5 L196.8,167.7 L281.2,38.0 L703.8,162.6" style="stroke:var(--series-1)"/><circle class="dot" cx="112.2" cy="167.5" r="4.5" style="fill:var(--series-1)"/><circle class="hit" cx="112.2" cy="167.5" r="13" data-tip="Hacksaw&lt;b&gt;2,02 USD&lt;/b&gt;døgnet til 21.11."/><circle class="dot" cx="196.8" cy="167.7" r="4.5" style="fill:var(--series-1)"/><circle class="hit" cx="196.8" cy="167.7" r="13" data-tip="Hacksaw&lt;b&gt;2,02 USD&lt;/b&gt;døgnet til 22.11."/><circle class="dot" cx="281.2" cy="38.0" r="4.5" style="fill:var(--series-1)"/><circle class="hit" cx="281.2" cy="38.0" r="13" data-tip="Hacksaw&lt;b&gt;3,71 USD&lt;/b&gt;døgnet til 23.11."/><circle class="dot" cx="703.8" cy="162.6" r="4.5" style="fill:var(--series-1)"/><circle class="hit" cx="703.8" cy="162.6" r="13" data-tip="Hacksaw&lt;b&gt;2,09 USD&lt;/b&gt;døgnet til 28.11."/><path class="line" d="M112.2,149.6 L196.8,108.5 L281.2,91.8 L703.8,131.6" style="stroke:var(--series-2)"/><circle class="dot" cx="112.2" cy="149.6" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="112.2" cy="149.6" r="13" data-tip="Pragmatic&lt;b&gt;2,26 USD&lt;/b&gt;døgnet til 21.11."/><circle class="dot" cx="196.8" cy="108.5" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="196.8" cy="108.5" r="13" data-tip="Pragmatic&lt;b&gt;2,79 USD&lt;/b&gt;døgnet til 22.11."/><circle class="dot" cx="281.2" cy="91.8" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="281.2" cy="91.8" r="13" data-tip="Pragmatic&lt;b&gt;3,01 USD&lt;/b&gt;døgnet til 23.11."/><circle class="dot" cx="703.8" cy="131.6" r="4.5" style="fill:var(--series-2)"/><circle class="hit" cx="703.8" cy="131.6" r="13" data-tip="Pragmatic&lt;b&gt;2,49 USD&lt;/b&gt;døgnet til 28.11."/></svg><div class="legend"><span class="lg"><i style="background:var(--series-1)"></i>Hacksaw</span><span class="lg"><i style="background:var(--series-2)"></i>Pragmatic</span></div>
+  </div>
+  <div class="card">
+    <h2>Kalibrert kurve, fire kasinoer</h2>
+    <p>Hacksaws observerte innsatser delt på fangstraten, summert over den
+    faste kurven duel, gamdom, roobet og winna. Den motsier ikke Stake – den
+    måler fire andre steder, og den startet 16. november, altså etter at
+    høstvinduet på Stake var over. Av oppgangen på 32,5 prosent siden da er
+    bare 4,6 prosent Hacksaws egne innsatser; resten er at fangstraten falt
+    10 til 19 prosent i alle fire samtidig. Les den som en nivåindikasjon
+    med bred usikkerhet, ikke som en vekstrate.</p>
+    <svg viewBox="0 0 760 300" role="img" preserveAspectRatio="xMidYMid meet"><line class="grid" x1="70" y1="246.0" x2="746" y2="246.0"/><text class="tick" x="60" y="250.0" text-anchor="end">2,0 mill.</text><line class="grid" x1="70" y1="188.5" x2="746" y2="188.5"/><text class="tick" x="60" y="192.5" text-anchor="end">2,5 mill.</text><line class="grid" x1="70" y1="131.0" x2="746" y2="131.0"/><text class="tick" x="60" y="135.0" text-anchor="end">3,0 mill.</text><line class="grid" x1="70" y1="73.5" x2="746" y2="73.5"/><text class="tick" x="60" y="77.5" text-anchor="end">3,5 mill.</text><line class="grid" x1="70" y1="16.0" x2="746" y2="16.0"/><text class="tick" x="60" y="20.0" text-anchor="end">4,0 mill.</text><line class="axis" x1="70" y1="246" x2="746" y2="246"/><text class="tick" x="100.7" y="266" text-anchor="middle">16.11.</text><text class="tick" x="162.2" y="266" text-anchor="middle">17.11.</text><text class="tick" x="223.6" y="266" text-anchor="middle">19.11.</text><text class="tick" x="285.1" y="266" text-anchor="middle">20.11.</text><text class="tick" x="346.5" y="266" text-anchor="middle">21.11.</text><text class="tick" x="408.0" y="266" text-anchor="middle">22.11.</text><text class="tick" x="469.5" y="266" text-anchor="middle">23.11.</text><text class="tick" x="530.9" y="266" text-anchor="middle">24.11.</text><text class="tick" x="592.4" y="266" text-anchor="middle">26.11.</text><text class="tick" x="653.8" y="266" text-anchor="middle">27.11.</text><text class="tick" x="715.3" y="266" text-anchor="middle">28.11.</text><path class="line" d="M100.7,214.1 L162.2,193.7 L223.6,175.6 L285.1,194.9 L346.5,166.9 L408.0,168.3 L469.5,189.0 L530.9,185.9 L592.4,45.2 L653.8,174.4 L715.3,129.0" style="stroke:var(--series-3)"/><circle class="dot" cx="100.7" cy="214.1" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="100.7" cy="214.1" r="13" data-tip="2026-11-16&lt;b&gt;2 277 773 runder per døgn&lt;/b&gt;gamdom 1 220 262&lt;br&gt;roobet 868 451&lt;br&gt;winna 99 753&lt;br&gt;duel 89 307"/><circle class="dot" cx="162.2" cy="193.7" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="162.2" cy="193.7" r="13" data-tip="2026-11-17&lt;b&gt;2 454 531 runder per døgn&lt;/b&gt;gamdom 1 261 633&lt;br&gt;roobet 1 020 492&lt;br&gt;winna 87 854&lt;br&gt;duel 84 552"/><circle class="dot" cx="223.6" cy="175.6" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="223.6" cy="175.6" r="13" data-tip="2026-11-19&lt;b&gt;2 612 460 runder per døgn&lt;/b&gt;gamdom 1 203 782&lt;br&gt;roobet 1 192 920&lt;br&gt;winna 127 628&lt;br&gt;duel 88 129"/><circle class="dot" cx="285.1" cy="194.9" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="285.1" cy="194.9" r="13" data-tip="2026-11-20&lt;b&gt;2 444 043 runder per døgn&lt;/b&gt;gamdom 1 320 244&lt;br&gt;roobet 948 193&lt;br&gt;winna 92 529&lt;br&gt;duel 83 078"/><circle class="dot" cx="346.5" cy="166.9" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="346.5" cy="166.9" r="13" data-tip="2026-11-21&lt;b&gt;2 688 215 runder per døgn&lt;/b&gt;gamdom 1 352 475&lt;br&gt;roobet 1 123 691&lt;br&gt;winna 119 348&lt;br&gt;duel 92 701"/><circle class="dot" cx="408.0" cy="168.3" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="408.0" cy="168.3" r="13" data-tip="2026-11-22&lt;b&gt;2 675 698 runder per døgn&lt;/b&gt;gamdom 1 383 515&lt;br&gt;roobet 1 092 221&lt;br&gt;winna 125 269&lt;br&gt;duel 74 693"/><circle class="dot" cx="469.5" cy="189.0" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="469.5" cy="189.0" r="13" data-tip="2026-11-23&lt;b&gt;2 495 980 runder per døgn&lt;/b&gt;gamdom 1 501 619&lt;br&gt;roobet 834 776&lt;br&gt;winna 89 800&lt;br&gt;duel 69 785"/><circle class="dot" cx="530.9" cy="185.9" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="530.9" cy="185.9" r="13" data-tip="2026-11-24&lt;b&gt;2 522 510 runder per døgn&lt;/b&gt;gamdom 1 339 616&lt;br&gt;roobet 1 003 246&lt;br&gt;duel 101 441&lt;br&gt;winna 78 207"/><circle class="dot" cx="592.4" cy="45.2" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="592.4" cy="45.2" r="13" data-tip="2026-11-26&lt;b&gt;3 745 777 runder per døgn&lt;/b&gt;roobet 2 285 885&lt;br&gt;gamdom 1 235 195&lt;br&gt;winna 137 556&lt;br&gt;duel 87 141"/><circle class="dot" cx="653.8" cy="174.4" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="653.8" cy="174.4" r="13" data-tip="2026-11-27&lt;b&gt;2 622 515 runder per døgn&lt;/b&gt;gamdom 1 394 275&lt;br&gt;roobet 1 039 217&lt;br&gt;winna 98 805&lt;br&gt;duel 90 217"/><circle class="dot" cx="715.3" cy="129.0" r="4.5" style="fill:var(--series-3)"/><circle class="hit" cx="715.3" cy="129.0" r="13" data-tip="2026-11-28&lt;b&gt;3 017 524 runder per døgn&lt;/b&gt;gamdom 1 398 466&lt;br&gt;roobet 1 384 884&lt;br&gt;duel 118 106&lt;br&gt;winna 116 067"/></svg>
+  </div>
+</div>
+
+<section>
+  <h2>Hvert døgn</h2>
+  <p class="sub">Klokkeslettene er UTC. Vinduet er alltid omtrent 24 timer og
+  slutter til samme tid, så tallene er sammenlignbare seg imellom.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Døgn</th><th>Vindu UTC</th><th class="n">Timer</th>
+    <th class="n">Runder</th><th class="n">Snitt sju døgn</th>
+    <th class="n">USD</th><th class="n">Snittinnsats</th>
+    <th class="n">Andel av de to</th></tr></thead>
+    <tbody><tr><td>28.11.</td><td>08:00–08:08</td><td class="n">24,1</td><td class="n">9 683 622</td><td class="n">8 416 848</td><td class="n">20 214 776</td><td class="n">2,088</td><td class="n">18,90 %</td></tr><tr><td>23.11.</td><td>08:13–08:12</td><td class="n">24,0</td><td class="n">6 441 285</td><td class="n">–</td><td class="n">23 918 152</td><td class="n">3,713</td><td class="n">14,88 %</td></tr><tr><td>22.11.</td><td>08:32–08:13</td><td class="n">23,7</td><td class="n">8 287 078</td><td class="n">–</td><td class="n">16 755 648</td><td class="n">2,022</td><td class="n">15,94 %</td></tr><tr><td>21.11.</td><td>08:47–10:23</td><td class="n">25,6</td><td class="n">8 164 300</td><td class="n">–</td><td class="n">16 527 458</td><td class="n">2,024</td><td class="n">15,47 %</td></tr><tr class="dim"><td>20.11.</td><td>referansevindu</td><td class="n">41,2 d</td><td class="n">7 176 527</td><td class="n">–</td><td class="n">29 292 429</td><td class="n">4,082</td><td class="n">–</td></tr><tr class="dim"><td>01.10.</td><td>referansevindu</td><td class="n">99,0 d</td><td class="n">8 427 638</td><td class="n">–</td><td class="n">45 763 276</td><td class="n">5,430</td><td class="n">–</td></tr><tr class="dim"><td>24.06.</td><td>referansevindu</td><td class="n">61,8 d</td><td class="n">8 599 834</td><td class="n">–</td><td class="n">37 516 142</td><td class="n">4,362</td><td class="n">–</td></tr></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Spill for spill</h2>
+  <p class="sub">Hvert spill har sin egen kumulative teller, og i motsetning
+  til gruppetelleren er den levende – gruppas tall sto stille i nesten tre
+  timer 28. november mens disse tikket videre. Summen over katalogen er 98,9
+  prosent av gruppas egen teller; differansen er avlistede spill som ikke
+  lenger tikker. Beløpet er utledet som overskudd delt på utbetalingsgrad
+  minus én, og traff gruppas eget beløp på 99,7 prosent. Per-spill-tellerne leses hver tredje time for de 40 største titlene og en gang i døgnet for hele katalogen.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Tittel</th><th class="n">Runder per døgn</th>
+    <th class="n">USD per døgn</th><th class="n">Andel</th>
+    <th class="n">Teller</th></tr></thead>
+    <tbody><tr><td colspan="5">Fylles inn ved neste lesning – serien per spill startet i dag.</td></tr></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Leverandørene på Stake</h2>
+  <p class="sub">Nevneren. Jo flere leverandører som leses fra samme endepunkt,
+  jo mer stabil blir Hacksaws andel av alt målbart volum på stedet – en andel
+  av mange er mindre utsatt enn en andel av én konkurrent.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Leverandør</th><th class="n">Teller</th>
+    <th class="n">Runder siste døgn</th><th class="n">Snitt sju døgn</th>
+    <th class="n">Snittinnsats</th><th class="n">Spillere nå</th>
+    <th class="n">Lesninger</th></tr></thead>
+    <tbody><tr><td>Stake Originals</td><td class="n">387 314 354 813</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">9781</td><td class="n">1</td></tr><tr><td>Pragmatic Play</td><td class="n">48 524 425 097</td><td class="n">41 546 829</td><td class="n">39 490 140</td><td class="n">2,49</td><td class="n">4080</td><td class="n">21</td></tr><tr><td>Hacksaw Gaming</td><td class="n">12 428 912 487</td><td class="n">9 683 622</td><td class="n">8 416 848</td><td class="n">2,09</td><td class="n">1204</td><td class="n">14</td></tr><tr><td>Play'nGO</td><td class="n">4 302 358 364</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr><tr><td>No Limit City</td><td class="n">3 238 129 904</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">370</td><td class="n">1</td></tr><tr><td>Push Gaming</td><td class="n">1 295 750 188</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">19</td><td class="n">1</td></tr><tr><td>Twist Gaming</td><td class="n">1 254 960 736</td><td class="n">1 077 990</td><td class="n">1 480 653</td><td class="n">1,91</td><td class="n">140</td><td class="n">9</td></tr><tr><td>Massive Studios</td><td class="n">863 038 529</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">34</td><td class="n">1</td></tr><tr><td>Titan Gaming</td><td class="n">854 650 448</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">99</td><td class="n">1</td></tr><tr><td>Relax Gaming</td><td class="n">720 435 825</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">18</td><td class="n">1</td></tr><tr><td>PG Soft</td><td class="n">695 305 495</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">264</td><td class="n">1</td></tr><tr><td>Games Global</td><td class="n">676 902 712</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">83</td><td class="n">1</td></tr><tr><td>Endorphina</td><td class="n">608 656 494</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">65</td><td class="n">1</td></tr><tr><td>BackSeat Gaming</td><td class="n">599 344 227</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">13</td><td class="n">1</td></tr><tr><td>3 Oaks Gaming</td><td class="n">528 313 377</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr><tr><td>Thunderkick</td><td class="n">517 714 004</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">26</td><td class="n">1</td></tr><tr><td>ELK Studios</td><td class="n">485 974 074</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">1</td></tr><tr><td>Bgaming</td><td class="n">95 601 794</td><td class="n">639 263</td><td class="n">655 197</td><td class="n">1,96</td><td class="n">95</td><td class="n">9</td></tr></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Siste lesning</h2>
+  <ul class="notes"><li>Utenfor den kalibrerte summen i siste lesning: degencity, rakebit.</li></ul>
+</section>
+
+<footer>
+  Hullet i indikatoren: panelene dekker krypto og sweepstakes. Volumet hos
+  lisensierte operatører – FanDuel, Bally’s Intralot, Sazka, Snai, ATG og de
+  øvrige av de 34 nye kundene i Q3 – kan ikke måles. Flytter spillingen seg dit,
+  ser det ut som et fall på Stake selv om konsernets runder vokser.<br>
+  Runder er ikke inntekt. Inntekt per runde falt 9,76 prosent i Q3 på miks, og
+  miks på tvers av operatører ser ikke denne måleren.<br>
+  Scoringen kommer med bokslutskommunikéen 16. februar 2027, og det er én
+  observasjon. Behandle dette som en hypotese med god målekvalitet, ikke som et
+  funn.<br>
+  Bygget 28.11.2026 12:36 av build_tracker_site.py. 14 lesninger av
+  Hacksaw-telleren, 18 leverandører.
+</footer>
+</div>
+<div id="tip"></div>
+<script>
+(function(){
+  var last = "2026-11-28T11:00:02+00:00";
+  var el = document.getElementById("status");
+  var tx = document.getElementById("statustext");
+
+  // Alderen regnes om hvert minutt, ikke bare ved innlasting. En fane som
+  // staar aapen over natten skal ikke fryse paa gaarsdagens tall.
+  function tick(){
+    if(!last){ el.className="bad"; tx.textContent="ingen lesning i serien"; return; }
+    var t = new Date(last);
+    var h = (Date.now() - t.getTime())/3600000;
+    var txt;
+    if(h < 1) txt = "målt for " + Math.round(h*60) + " minutter siden";
+    else if(h < 48) txt = "målt for " + h.toFixed(1).replace(".",",") + " timer siden";
+    else txt = "målt for " + Math.floor(h/24) + " døgn siden";
+    // Telleren leses hver tredje time, saa seks timer uten lesning er avvik.
+    el.className = h <= 6 ? "ok" : (h <= 12 ? "old" : "bad");
+    if(h > 6) txt += " – lesningen har stoppet";
+    tx.textContent = txt;
+    el.title = "siste lesning " + t.toLocaleString("nb-NO");
+  }
+  tick();
+  setInterval(tick, 60000);
+
+  // Og fila leses paa nytt hvert tiende minutt, slik at en fane som har staatt
+  // aapen siden i gaar viser dagens bygg og ikke gaarsdagens.
+  setInterval(function(){ location.reload(); }, 600000);
+
+  var tip = document.getElementById("tip");
+  function move(e){
+    var w = tip.offsetWidth, x = e.clientX + 14, y = e.clientY - 12;
+    if(x + w > window.innerWidth - 10) x = e.clientX - w - 14;
+    if(y < 8) y = 8;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  document.querySelectorAll("[data-tip]").forEach(function(n){
+    n.addEventListener("mouseenter", function(e){
+      tip.innerHTML = n.getAttribute("data-tip");
+      tip.style.display = "block"; move(e);
+    });
+    n.addEventListener("mousemove", move);
+    n.addEventListener("mouseleave", function(){ tip.style.display = "none"; });
+  });
+})();
+</script>
+</body></html>
